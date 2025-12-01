@@ -74,8 +74,8 @@ def parse_args():
     )
     parser.add_argument("--dx", type=float, default=None, help="Grid spacing in x-direction. Auto-detected from GT when omitted.")
     parser.add_argument("--dy", type=float, default=None, help="Grid spacing in y-direction. Auto-detected from GT when omitted.")
-    parser.add_argument("--start_idx", type=int, default=0, help="Start index (inclusive) for evaluation.")
-    parser.add_argument("--end_idx", type=int, default=None, help="End index (exclusive) for evaluation. Defaults to full length.")
+    parser.add_argument("--start_idx", type=int, default=900, help="Start index (inclusive) for evaluation.")
+    parser.add_argument("--end_idx", type=int, default=1000, help="End index (exclusive) for evaluation. Defaults to full length.")
     parser.add_argument("--log_dir", default="experiments/baseline_logs", help="Directory to save evaluation logs.")
     return parser.parse_args()
 
