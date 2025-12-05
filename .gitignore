@@ -130,3 +130,5 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+CLAUDE.md
+GIT_WORKFLOW_RESEARCH.md
