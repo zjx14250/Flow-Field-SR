@@ -1,0 +1,137 @@
+# general settings - SwinIR baseline with Div-Free GT data
+name: train_SwinIR_SRx8_Data1_OutCh2_DivFree
+model_type: SwinIRFlowModel
+scale: 8
+num_gpu: auto
+manual_seed: 0
+
+# dataset and data loader settings
+datasets:
+  train:
+    name: FlowFieldTrainDivFree
+    type: H5PairedDataset
+    h5_gt: datasets/data1_chao_divfree.h5  # Div-free preprocessed GT
+    h5_lq: datasets/data1_cu.h5
+    data_key: data
+    scale: 8
+    gt_size: ~
+    use_hflip: true
+    use_rot: false
+    normalize: true
+    stat_path: datasets/data1_train_stats_divfree.npz  # Stats from divfree data
+    start_idx: 0
+    end_idx: 800
+    phase: train
+    gt_channels: [0, 1]
+
+    # data loader
+    num_worker_per_gpu: 4
+    batch_size_per_gpu: 32
+    dataset_enlarge_ratio: 1
+    prefetch_mode: ~
+
+  val:
+    name: FlowFieldValDivFree
+    type: H5PairedDataset
+    h5_gt: datasets/data1_chao_divfree.h5  # Div-free preprocessed GT
+    h5_lq: datasets/data1_cu.h5
+    data_key: data
+    scale: 8
+    normalize: true
+    stat_path: datasets/data1_train_stats_divfree.npz  # Use train stats
+    start_idx: 800
+    end_idx: 900
+    phase: val
+    gt_channels: [0, 1]
+
+# network structures
+network_g:
+  type: SwinIR
+  upscale: 8
+  in_chans: 3
+  num_out_ch: 2
+  img_size: 10
+  window_size: 5
+  img_range: 1.
+  use_rgb_mean: false
+  depths: [6, 6, 6, 6, 6, 6]
+  embed_dim: 180
+  num_heads: [6, 6, 6, 6, 6, 6]
+  mlp_ratio: 2
+  upsampler: 'pixelshuffle'
+  resi_connection: '1conv'
+
+# path
+path:
+  pretrain_network_g: ~
+  strict_load_g: true
+  resume_state: ~
+
+# training settings
+train:
+  ema_decay: 0.999
+  optim_g:
+    type: Adam
+    lr: !!float 2e-4
+    weight_decay: 0
+    betas: [0.9, 0.99]
+
+  scheduler:
+    type: CosineAnnealingRestartLR
+    periods: [25000, 25000]
+    restart_weights: [1, 0.5]
+    eta_min: !!float 1e-7
+
+  total_iter: 50000
+  warmup_iter: -1
+
+  # losses
+  pixel_opt:
+    type: L1Loss
+    loss_weight: 1.0
+    reduction: mean
+
+# validation settings
+val:
+  val_freq: 1000
+  save_img: false
+  denormalize_metrics: true
+
+  metrics:
+    relative_l2:
+      type: calculate_relative_l2
+      crop_border: 0
+      better: lower
+    rmse:
+      type: calculate_rmse
+      crop_border: 0
+      better: lower
+    ssim:
+      type: calculate_ssim_flow
+      crop_border: 0
+    rms_div:
+      type: calculate_rms_divergence
+      crop_border: 0
+      dx: 0.00125
+      dy: 0.00125
+      better: lower
+    vort_l2:
+      type: calculate_vorticity_relative_l2
+      crop_border: 0
+      dx: 0.00125
+      dy: 0.00125
+      better: lower
+
+# logging settings
+logger:
+  print_freq: 100
+  save_checkpoint_freq: !!float 5e3
+  use_tb_logger: true
+  wandb:
+    project: ~
+    resume_id: ~
+
+# dist training settings
+dist_params:
+  backend: nccl
+  port: 29500
