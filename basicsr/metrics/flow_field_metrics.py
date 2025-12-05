@@ -8,8 +8,8 @@ def _prepare_flow_images(img, img2, crop_border):
     """Validate shapes, optionally crop, and cast to float64."""
 
     assert img.shape == img2.shape, (f'Image shapes are different: {img.shape}, {img2.shape}.')
-    if img.ndim != 3 or img.shape[2] < 3:
-        raise ValueError('Input images must be HWC with three channels for (u, v, p).')
+    if img.ndim != 3 or img.shape[2] < 2:
+        raise ValueError('Input images must be HWC with at least two channels for (u, v).')
 
     if crop_border != 0:
         img = img[crop_border:-crop_border, crop_border:-crop_border, ...]
@@ -99,15 +99,13 @@ def calculate_ssim_flow(img, img2, crop_border=0, **kwargs):
 
 @METRIC_REGISTRY.register()
 def calculate_rms_divergence(img, img2, crop_border=0, dx=0.00125, dy=0.00125, **kwargs):
-    """RMS error of divergence computed with central differences."""
+    """RMS of the predicted divergence (physical constraint: incompressible flow should have div ~ 0)."""
 
-    img, img2 = _prepare_flow_images(img, img2, crop_border)
+    img, _ = _prepare_flow_images(img, img2, crop_border)
     u_pred, v_pred = img[..., 0], img[..., 1]
-    u_gt, v_gt = img2[..., 0], img2[..., 1]
 
     div_pred = _central_divergence(u_pred, v_pred, dx, dy)
-    div_gt = _central_divergence(u_gt, v_gt, dx, dy)
-    return float(np.sqrt(np.mean((div_pred - div_gt)**2)))
+    return float(np.sqrt(np.mean(div_pred**2)))
 
 
 @METRIC_REGISTRY.register()

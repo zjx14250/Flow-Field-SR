@@ -24,6 +24,7 @@ class FlowSRModel(SRModel):
         if denormalize_metrics and with_metrics:
             mean = getattr(dataloader.dataset, 'mean', None)
             std = getattr(dataloader.dataset, 'std', None)
+            gt_channels = getattr(dataloader.dataset, 'gt_channels', None)
             if mean is None or std is None:
                 logger = get_root_logger()
                 logger.warning('denormalize_metrics=True but dataset does not provide mean/std; '
@@ -32,6 +33,10 @@ class FlowSRModel(SRModel):
             else:
                 mean = np.asarray(mean, dtype=np.float64)
                 std = np.asarray(std, dtype=np.float64)
+                # Select only the channels used for GT output
+                if gt_channels is not None:
+                    mean = mean[gt_channels]
+                    std = std[gt_channels]
                 if mean.ndim == 1:
                     mean = mean.reshape(1, 1, -1)
                 if std.ndim == 1:

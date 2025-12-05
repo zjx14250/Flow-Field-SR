@@ -786,6 +786,7 @@ class VFS(nn.Module):
                  img_size=64,
                  patch_size=1,
                  in_chans=3,
+                 num_out_ch=None,
                  embed_dim=96,
                  depths=(6, 6, 6, 6),
                  num_heads=(6, 6, 6, 6),
@@ -817,7 +818,7 @@ class VFS(nn.Module):
         self.overlap_ratio = overlap_ratio
 
         num_in_ch = in_chans
-        num_out_ch = in_chans
+        num_out_ch = num_out_ch if num_out_ch is not None else in_chans
         # num_feat = 64
         num_feat = 72
         self.img_range = img_range

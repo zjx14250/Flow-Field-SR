@@ -98,6 +98,7 @@ class AMRTransformerSR(nn.Module):
     def __init__(
         self,
         in_chans: int = 3,
+        num_out_ch: int = None,
         upscale: int = 8,
         d_model: int = 256,
         nhead: int = 4,
@@ -116,6 +117,7 @@ class AMRTransformerSR(nn.Module):
             raise ValueError('upscale should be a positive power of 2 (e.g., 8 for x8 SR).')
 
         self.in_chans = in_chans
+        self.num_out_ch = num_out_ch if num_out_ch is not None else in_chans
         self.upscale = upscale
         self.k = k
         self.min_size = min_size
@@ -141,7 +143,7 @@ class AMRTransformerSR(nn.Module):
                 dropout=0.0,
                 slice_num=slice_num) for _ in range(num_layers)
         ])
-        self.output_proj = nn.Linear(d_model, in_chans * k * k)
+        self.output_proj = nn.Linear(d_model, self.num_out_ch * k * k)
 
         # Three-stage PixelShuffle upsampling (x8 by default).
         steps = int(math.log2(upscale))
@@ -149,7 +151,7 @@ class AMRTransformerSR(nn.Module):
         for _ in range(steps):
             self.upsample_layers.append(
                 nn.Sequential(
-                    nn.Conv2d(in_chans, in_chans * 4, kernel_size=3, stride=1, padding=1),
+                    nn.Conv2d(self.num_out_ch, self.num_out_ch * 4, kernel_size=3, stride=1, padding=1),
                     nn.PixelShuffle(2),
                 )
             )
@@ -177,10 +179,10 @@ class AMRTransformerSR(nn.Module):
         tokens = self.output_proj(tokens)
         tokens = tokens + token_inputs  # residual connection
 
-        updated_patches = tokens.view(data.size(0), self.k, self.k, self.in_chans)
+        updated_patches = tokens.view(data.size(0), self.k, self.k, self.num_out_ch)
         updated_patches = torch.cat([updated_patches, positions], dim=-1)
         return reconstruct_image(
-            inputs_shape=(self.in_chans, pad_h, pad_w),
+            inputs_shape=(self.num_out_ch, pad_h, pad_w),
             patches=updated_patches,
             depths=depths,
             max_size=self.max_size,
@@ -208,7 +210,7 @@ class AMRTransformerSR(nn.Module):
                 common_refine_threshold=self.refine_threshold)
 
             if patches.numel() == 0:
-                recon = torch.zeros((self.in_chans, pad_h, pad_w), device=x.device, dtype=x.dtype)
+                recon = torch.zeros((self.num_out_ch, pad_h, pad_w), device=x.device, dtype=x.dtype)
             else:
                 recon = self._transform_tokens(patches, depths, pad_h, pad_w)
             reconstructions.append(recon)

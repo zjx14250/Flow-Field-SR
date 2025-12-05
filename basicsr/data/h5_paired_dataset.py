@@ -31,6 +31,8 @@ class H5PairedDataset(data.Dataset):
         self.phase = opt.get('phase', 'train')
         self.start_idx = opt.get('start_idx', 0)
         self.end_idx = opt.get('end_idx', None)
+        # gt_channels: list of channel indices for GT output, e.g. [0, 1] for u,v only
+        self.gt_channels = opt.get('gt_channels', None)
 
         self.mean = None
         self.std = None
@@ -127,6 +129,10 @@ class H5PairedDataset(data.Dataset):
             std = self.std.reshape(1, 1, -1)
             img_gt = (img_gt - mean) / std
             img_lq = (img_lq - mean) / std
+
+        # Select GT channels if specified (for different input/output channel counts)
+        if self.gt_channels is not None:
+            img_gt = img_gt[..., self.gt_channels]
 
         img_gt = torch.from_numpy(np.ascontiguousarray(np.transpose(img_gt, (2, 0, 1))))
         img_lq = torch.from_numpy(np.ascontiguousarray(np.transpose(img_lq, (2, 0, 1))))
