@@ -1,6 +1,6 @@
 # general settings
 name: train_SwinIR_SRx8_Data1_OutCh2
-model_type: SwinIRFlowModel
+model_type: FlowSRModel
 scale: 8
 num_gpu: auto
 manual_seed: 0

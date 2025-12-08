@@ -1,6 +1,6 @@
 # general settings
 name: train_VFS_SRx8_Data1_TimeSplit
-model_type: VFSFlowModel
+model_type: FlowSRModel
 scale: 8
 num_gpu: auto
 manual_seed: 0
@@ -104,6 +104,10 @@ val:
   denormalize_metrics: true  # 在物理空间计算指标
 
   metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 0
+      test_y_channel: false
     relative_l2:
       type: calculate_relative_l2
       crop_border: 0

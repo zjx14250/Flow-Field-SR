@@ -5,6 +5,7 @@
 import math
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import torch.utils.checkpoint as checkpoint
 
 from basicsr.utils.registry import ARCH_REGISTRY
@@ -749,6 +750,7 @@ class SwinIR(nn.Module):
         num_out_ch = num_out_ch if num_out_ch is not None else in_chans
         num_feat = 64
         self.img_range = img_range
+        self.window_size = window_size
         if use_rgb_mean and in_chans == 3:
             rgb_mean = (0.4488, 0.4371, 0.4040)
             self.mean = torch.Tensor(rgb_mean).view(1, 3, 1, 1)
@@ -894,6 +896,12 @@ class SwinIR(nn.Module):
         self.mean = self.mean.type_as(x)
         x = (x - self.mean) * self.img_range
 
+        _, _, h, w = x.size()
+        mod_pad_h = (self.window_size - h % self.window_size) % self.window_size
+        mod_pad_w = (self.window_size - w % self.window_size) % self.window_size
+        if mod_pad_h != 0 or mod_pad_w != 0:
+            x = F.pad(x, (0, mod_pad_w, 0, mod_pad_h), mode='reflect')
+
         if self.upsampler == 'pixelshuffle':
             # for classical SR
             x = self.conv_first(x)
@@ -918,6 +926,9 @@ class SwinIR(nn.Module):
             x_first = self.conv_first(x)
             res = self.conv_after_body(self.forward_features(x_first)) + x_first
             x = x + self.conv_last(res)
+
+        if mod_pad_h != 0 or mod_pad_w != 0:
+            x = x[:, :, :h * self.upscale, :w * self.upscale]
 
         x = x / self.img_range + self.mean
 

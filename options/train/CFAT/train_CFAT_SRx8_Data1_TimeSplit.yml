@@ -1,24 +1,25 @@
 # general settings
-name: train_SwinIR_SRx2_Data2_TimeSplit
-model_type: SwinIRFlowModel
-scale: 2
+name: train_CFAT_SRx8_Data1_TimeSplit
+model_type: FlowSRModel
+scale: 8
 num_gpu: auto
 manual_seed: 0
 
 # dataset and data loader settings
 datasets:
   train:
-    name: FlowFieldTrainTimeSplit_Data2
+    name: FlowFieldTrainTimeSplit
     type: H5PairedDataset
-    h5_gt: datasets/data2_zhong.h5
-    h5_lq: datasets/data2_cu.h5
+    h5_gt: datasets/data1_chao.h5
+    h5_lq: datasets/data1_cu.h5
     data_key: data
-    scale: 2
+    scale: 8
     gt_size: ~
-    use_hflip: true
+    use_hflip: false  # 禁用水平翻转，流场数据有物理方向性
     use_rot: false  # 禁用旋转，因为数据非正方形(10x25)
     normalize: true
-    stat_path: datasets/data2_train_stats_zhong.npz
+    stat_path: datasets/data1_train_stats_chao.npz
+    gt_channels: [0, 1]  # 仅使用 u, v 通道作为 GT，匹配 num_out_ch: 2
     start_idx: 0
     end_idx: 800
     phase: train
@@ -30,14 +31,15 @@ datasets:
     prefetch_mode: ~
 
   val:
-    name: FlowFieldValTimeSplit_Data2
+    name: FlowFieldValTimeSplit
     type: H5PairedDataset
-    h5_gt: datasets/data2_zhong.h5
-    h5_lq: datasets/data2_cu.h5
+    h5_gt: datasets/data1_chao.h5
+    h5_lq: datasets/data1_cu.h5
     data_key: data
-    scale: 2
+    scale: 8
     normalize: true
-    stat_path: datasets/data2_train_stats_zhong.npz
+    stat_path: datasets/data1_train_stats_chao.npz
+    gt_channels: [0, 1]  # 仅使用 u, v 通道作为 GT
     start_idx: 800
     end_idx: 900
     phase: val
@@ -45,17 +47,23 @@ datasets:
 
 # network structures
 network_g:
-  type: SwinIR
-  upscale: 2
+  type: CFAT
   in_chans: 3
+  num_out_ch: 2
+  upscale: 8
   img_size: 10
-  window_size: 5
   img_range: 1.
   use_rgb_mean: false
-  depths: [6, 6, 6, 6, 6, 6]
+  window_size: 5
+  shift_size: [0, 0, 2, 2]
+  depths: [6, 6, 6, 6, 6]
+  num_heads: [6, 6, 6, 6, 6]
   embed_dim: 180
-  num_heads: [6, 6, 6, 6, 6, 6]
   mlp_ratio: 2
+  compress_ratio: 3
+  squeeze_factor: 30
+  conv_scale: 0.01
+  overlap_ratio: 0.5
   upsampler: 'pixelshuffle'
   resi_connection: '1conv'
 
@@ -75,12 +83,13 @@ train:
     betas: [0.9, 0.99]
 
   scheduler:
-    type: CosineAnnealingRestartLR
-    periods: [25000, 25000]
-    restart_weights: [1, 0.5]
-    eta_min: !!float 1e-7
+    type: MultiStepRestartLR
+    milestones: [5625, 8750, 10000, 11250]  # 原始 CFAT: epochs [225, 350, 400, 450] × 25 iter/epoch
+    gamma: 0.5
+    restarts: []
+    restart_weights: []
 
-  total_iter: 50000
+  total_iter: 12500  # 原始 CFAT: 500 epochs × 25 iter/epoch
   warmup_iter: -1  # no warm up
 
   # losses
@@ -91,11 +100,15 @@ train:
 
 # validation settings
 val:
-  val_freq: 1000
+  val_freq: 625  # 每 25 epochs 验证一次 (625 iter = 25 epochs)
   save_img: false
   denormalize_metrics: true  # 在物理空间计算指标，与 bicubic baseline 可比
 
   metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 0
+      test_y_channel: false
     relative_l2:
       type: calculate_relative_l2
       crop_border: 0
@@ -110,20 +123,20 @@ val:
     rms_div:
       type: calculate_rms_divergence
       crop_border: 0
-      dx: 0.005
-      dy: 0.005
+      dx: 0.00125
+      dy: 0.00125
       better: lower
     vort_l2:
       type: calculate_vorticity_relative_l2
       crop_border: 0
-      dx: 0.005
-      dy: 0.005
+      dx: 0.00125
+      dy: 0.00125
       better: lower
 
 # logging settings
 logger:
   print_freq: 100
-  save_checkpoint_freq: !!float 5e3
+  save_checkpoint_freq: 1250  # 每 50 epochs 保存 (1250 iter = 50 epochs)
   use_tb_logger: true
   wandb:
     project: ~
